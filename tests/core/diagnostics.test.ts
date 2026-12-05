@@ -228,6 +228,34 @@ describe('analyzeSources', () => {
     ]);
   });
 
+  it('flags the chrome.debugger crash seen in WorkBuddy under both roots', () => {
+    // WorkBuddy 0.2.9 threw `TypeError: ... chrome.debugger is undefined` on
+    // the top level of background.js, aborting all later listener registration.
+    // Firefox has no debugger namespace at all, so both roots must be flagged.
+    const sources: DiagnosticSource[] = [
+      { path: 'background.js', content: 'chrome.debugger.onDetach.addListener(handle);' },
+      { path: 'other.js', content: 'browser.debugger.sendCommand(target, "Runtime.evaluate");' },
+    ];
+    const findings = analyzeSources(sources);
+    expect(findings).toHaveLength(2);
+    expect(findings.map((f) => f.code)).toEqual(['chrome.debugger', 'browser.debugger']);
+    expect(findings.every((f) => f.severity === 'warning')).toBe(true);
+  });
+
+  it('flags debugger in quoted bracket form without flagging supported APIs', () => {
+    const sources: DiagnosticSource[] = [
+      {
+        path: 'bg.js',
+        content: [
+          'chrome["debugger"].attach({tabId:1},"1.3");',
+          'chrome.runtime.getManifest();',
+          'browser.scripting.executeScript({target:{tabId:1},func:()=>1});',
+        ].join('\n'),
+      },
+    ];
+    expect(analyzeSources(sources).map((f) => f.code)).toEqual(['chrome.debugger']);
+  });
+
   it('flags importScripts as info', () => {
     const sources: DiagnosticSource[] = [{ path: 'a.js', content: 'importScripts("util.js");' }];
     const findings = analyzeSources(sources);

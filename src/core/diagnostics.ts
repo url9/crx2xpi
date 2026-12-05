@@ -160,6 +160,20 @@ const API_RULES: readonly ApiRule[] = [
     message: 'chrome.runtime.getPackageDirectoryEntry is Chrome-only.',
     suggestion: 'Avoid relying on direct package filesystem access.',
   },
+  {
+    // Firefox has NO debugger namespace at all (absent from MDN BCD's 53
+    // webextensions.api namespaces), so any dereference throws. Verified with
+    // WorkBuddy 0.2.9: `chrome.debugger.onDetach.addListener(...)` on the top
+    // level of background.js threw `TypeError: ... chrome.debugger is
+    // undefined` at line 2832 and aborted every listener registered after it.
+    // The CDP-bridge capability has no single WebExtensions replacement; see
+    // docs/verified-compat-findings.md for the per-feature mapping.
+    api: 'debugger',
+    severity: 'warning',
+    message: 'chrome.debugger is not implemented in Firefox; the entire namespace is missing.',
+    suggestion:
+      'No CDP bridge exists. Port each CDP call to a WebExtension API (scripting.executeScript, webRequest, tabs.captureVisibleTab) or accept the feature is Chrome-only; guard top-level debugger calls so background startup survives.',
+  },
   // The rules below were reconciled against MDN Browser Compat Data
   // (webextensions.api, 2026-11) at DEVELOPMENT time only — the data set is
   // ~20 MB and is not a runtime dependency. Each entry is a method or event

@@ -84,6 +84,42 @@ the current catalogue rules.
    `bookmarks` namespace (`create`, `onCreated`, `onMoved`, `onChanged`, ...)
    remain unflagged.
 
+4. Firefox has **no `debugger` namespace** — it is absent from MDN BCD's 53
+   `webextensions.api` namespaces, and MDN has no `debugger` API page at all.
+   Verified with WorkBuddy 0.2.9: its background calls
+   `chrome.debugger.onDetach.addListener(...)` at the top level of
+   `background.js`, and Firefox ESR 153 threw
+   `TypeError: can't access property "onDetach", chrome.debugger is undefined`
+   repeatedly at line 2832. Because the throw is a top-level statement, every
+   listener registered after it — including `chrome.runtime.onMessage` — was
+   never installed, so the whole message chain is dead. The shim cannot help:
+   it aliases `chrome` to `browser`, but Firefox's `browser.debugger` is
+   equally absent. `--report` showed only 5 unrelated warnings — zero hint of
+   the fatal call. **Fixed:** `debugger` is now a `warning` catalogue rule under
+   both roots, and a real-sample rerun flags all 10 call sites (first at line
+   459). This is a harder gap than an unsupported method: there is no
+   feature-for-feature replacement, only a per-CDP-command port.
+
+   **Firefox replacement mapping.** `chrome.debugger` is a transport for the
+   Chrome DevTools Protocol; no single WebExtensions API replaces it. Port by
+   command, accepting that browser debugging/attach semantics have no equivalent:
+
+   | CDP command used by WorkBuddy | Firefox WebExtensions replacement |
+   | --- | --- |
+   | `Runtime.evaluate` | `browser.scripting.executeScript()` (MV3, Firefox 101+) with `func`/`files`, or `devtools.inspectedWindow.eval()` from a devtools page; content scripts share the DOM but run in an isolated world |
+   | `Page.captureScreenshot` | `browser.tabs.captureVisibleTab()` (or Firefox-only `browser.tabs.captureTab()` for a non-active tab) |
+   | `DOM.enable` / DOM inspection | Content scripts / `scripting.executeScript` with `world: 'MAIN'` to reach page DOM; no protocol-level DOM domain |
+   | `Overlay.enable` / element highlight | Inject a CSS overlay from a content script; no CDP Overlay domain |
+   | `Page.getLayoutMetrics` | Read `window.innerWidth/innerHeight`, `document.documentElement.scroll*` from an injected script; no exact protocol equivalent |
+   | `attach` / `detach` / `onEvent` | No WebExtensions equivalent — there is no way to attach the CDP transport to a tab; restructure around event APIs (`webRequest`, `tabs.onUpdated`, `runtime.onMessage`) |
+
+   Network inspection (a common `chrome.debugger` use) maps to
+   `browser.webRequest`, and Firefox even offers `browser.webRequest.filterResponseData()`
+   for response bodies. If arbitrary CDP is a hard requirement, the only
+   remaining routes are outside the extension API (Firefox's Juggler /
+   WebDriver BiDi automation protocols, or a CDP-to-BiDi bridge) — neither is
+   available to a signed WebExtension at runtime.
+
 ## Catalogue accuracy observed on this corpus
 
 - True positives: `chrome.sidePanel` (1 hit), `chrome.offscreen` (2 hits),
@@ -103,6 +139,7 @@ the current catalogue rules.
 
 | Extension | Conversion | Firefox side-load | `--report` |
 | --- | --- | --- | --- |
+| WorkBuddy 0.2.9 | MV3 `service_worker` downgrade; shim + polyfill prepended; shim injected into popup; gecko id `f19760bd6d67@crx2xpi.local` | install accepted; background crashed at top level on `chrome.debugger` (gap 4) | 5 findings, none about `chrome.debugger` before the fix — false negative that drove the `debugger` rule |
 | StayFocusd 4.6.25 | MV3 `service_worker` downgrade; shim + polyfill prepended; shim injected into 2 extension pages | auto id `__msg_extname__@crx2xpi.local`, active, not disabled | 0 findings before the fix — false negative that drove the `browser.*` detection expansion (gaps 1 & 2) |
 | Tabliss 2.6.0 | MV3 new-tab-only, no downgrade needed; Gecko id rewrite only | auto id `tabliss-a-beautiful-new-tab@crx2xpi.local`, active, not disabled | 0 findings — accurate; no Chrome-only API used |
 | YueVision 1.0.0 | MV3 `service_worker` downgrade; shim + polyfill prepended; shim injected into `popup.html`; auto id `ext-666973@crx2xpi.local` | installed and active, not disabled; background threw on `bookmarks.onChildrenReordered` (gap 3) | 0 findings before the fix — false negative that drove the bookmark-event rules |
