@@ -12,12 +12,11 @@ supported; upgrade to the latest `0.2.x` patch to receive fixes.
 
 ## Reporting a Vulnerability
 
-Please report suspected vulnerabilities privately to **url9_npm@163.com**.
+Please report suspected vulnerabilities privately to **url9_safety@outlook.com**.
 Do **not** open a public GitHub issue for security reports.
 
-> This address is the package's npm maintainer email and is already public in
-> the npm registry (`maintainers[].email` and each version's `_npmUser.email`);
-> it is used here only as a private reporting channel.
+> This address is dedicated to safety reports and is kept separate from the
+> npm account; it is used here only as a private reporting channel.
 
 Include a description, reproduction steps, the affected version, and any
 proof-of-concept you can share. You should receive an acknowledgement after

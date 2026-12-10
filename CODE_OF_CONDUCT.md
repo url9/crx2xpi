@@ -50,9 +50,9 @@ an individual is officially representing the community in public spaces.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported to the project maintainers. All complaints will be reviewed and
-investigated promptly and fairly, and the privacy and security of the reporter
-will be respected.
+reported privately to the maintainers at **url9_safety@outlook.com**. All
+complaints will be reviewed and investigated promptly and fairly, and the
+privacy and security of the reporter will be respected.
 
 ## Enforcement Guidelines
 
